@@ -1,0 +1,444 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Alicante kassza</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js"></script>
+<style>
+  :root{
+    --bg:#FBF7F0; --surface:#FFFFFF; --ink:#16302E; --ink-soft:#5C726F;
+    --line:#E7E0D4; --sea:#0E726B; --sea-dark:#0A554F; --sun:#E6A23C;
+    --coral:#D9594C; --coral-soft:#FBEAE7;
+    --shadow:0 1px 0 rgba(22,48,46,.04),0 8px 24px rgba(22,48,46,.06);
+    --radius:18px; font-size:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    max-width:480px;margin:0 auto;padding:14px 14px 24px}
+  .num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+  .trip{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:8px}
+  .trip .ttl{font-size:22px;font-weight:800;line-height:1}
+  .trip .sub{font-size:12px;color:var(--ink-soft);font-weight:600;margin-top:3px}
+  .gear{border:none;background:var(--surface);width:38px;height:38px;border-radius:12px;box-shadow:var(--shadow);cursor:pointer;font-size:17px}
+
+  .status{width:100%;border:none;border-radius:12px;padding:9px 13px;font-size:13px;font-weight:700;
+    display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:12px;box-shadow:var(--shadow)}
+  .status .ledot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .st-ok{background:#EAF5F3;color:var(--sea-dark)} .st-ok .ledot{background:var(--sea)}
+  .st-wait{background:#FBF1DF;color:#8a5a12} .st-wait .ledot{background:var(--sun)}
+  .st-off{background:#F1ECE2;color:var(--ink-soft)} .st-off .ledot{background:#B9AE9B}
+  .st-need{background:var(--coral-soft);color:var(--coral)} .st-need .ledot{background:var(--coral)}
+
+  .tripbar-wrap{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:11px 13px;margin-bottom:12px}
+  .tripbar-top{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:7px}
+  .tripbar-top b{color:var(--ink)}
+  .tripbar{height:8px;background:var(--line);border-radius:6px;overflow:hidden}
+  .tripbar i{display:block;height:100%;background:var(--sun);border-radius:6px;transition:.3s}
+
+  .strip{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:4px;scrollbar-width:none}
+  .strip::-webkit-scrollbar{display:none}
+  .dchip{flex:0 0 auto;width:46px;background:var(--surface);border-radius:13px;box-shadow:var(--shadow);padding:8px 0;text-align:center;cursor:pointer;border:2px solid transparent;position:relative}
+  .dchip .wd{font-size:10px;color:var(--ink-soft);font-weight:700;text-transform:uppercase}
+  .dchip .dn{font-size:18px;font-weight:800;line-height:1.1}
+  .dchip.on{border-color:var(--sea);background:#EAF5F3}
+  .dchip .dot{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--sun)}
+  .prog{font-size:13px;font-weight:700;color:var(--sea);min-height:18px;margin:0 4px 12px}
+  .prog span{color:var(--ink-soft);font-weight:600}
+
+  .budget{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;display:flex;align-items:center;gap:16px;margin-bottom:14px}
+  .ring{position:relative;width:84px;height:84px;flex:0 0 auto}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .pct b{font-size:18px;font-weight:800}.ring .pct span{font-size:10px;color:var(--ink-soft);font-weight:600}
+  .budget-info{flex:1;min-width:0}
+  .budget-info .left{font-size:13px;color:var(--ink-soft);font-weight:600;margin-bottom:2px}
+  .budget-info .big{font-size:26px;font-weight:800}.budget-info .big.over{color:var(--coral)}
+  .budget-info .spent{font-size:13px;color:var(--ink-soft);margin-top:3px}
+
+  .amount{background:linear-gradient(160deg,var(--sea),var(--sea-dark));color:#fff;border-radius:var(--radius);padding:18px 20px;margin-bottom:12px;box-shadow:0 10px 24px rgba(14,114,107,.28)}
+  .amount .lbl{font-size:13px;opacity:.85;font-weight:600;margin-bottom:4px}
+  .amount .val{font-size:46px;font-weight:800;line-height:1}
+  .amount .val small{font-size:24px;font-weight:700;opacity:.9;margin-right:4px}
+
+  .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .chip{background:var(--surface);border:2px solid transparent;border-radius:14px;padding:11px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--shadow);cursor:pointer;transition:.12s}
+  .chip .ic{font-size:22px;line-height:1}.chip .nm{font-size:11.5px;font-weight:700}
+  .chip.on{border-color:var(--sea);background:#EAF5F3}
+
+  .who{display:flex;gap:8px;margin-bottom:10px}
+  .who button{flex:1;background:var(--surface);border:2px solid transparent;border-radius:12px;padding:9px 4px;font-size:14px;font-weight:700;color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
+  .who button.on{border-color:var(--sun);background:#FBF1DF}
+
+  .note{width:100%;padding:11px 13px;border:2px solid var(--line);border-radius:12px;font-size:15px;background:var(--surface);color:var(--ink);margin-bottom:12px}
+
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .key{background:var(--surface);border:none;border-radius:14px;font-size:26px;font-weight:700;color:var(--ink);height:56px;box-shadow:var(--shadow);cursor:pointer;user-select:none}
+  .key:active{background:#F0EBE1}.key.del{color:var(--coral);font-size:22px}
+
+  .add{width:100%;border:none;border-radius:16px;background:var(--sea);color:#fff;font-size:19px;font-weight:800;padding:17px;cursor:pointer;box-shadow:0 8px 20px rgba(14,114,107,.3);margin-bottom:18px}
+  .add:disabled{opacity:.45;box-shadow:none}
+
+  .breakdown{display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 10px}
+  .bk{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:5px 11px;font-size:12px;font-weight:700;display:flex;gap:5px;align-items:center}
+  .bk span{color:var(--ink-soft)}
+
+  .list-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px}
+  .list-head h2{font-size:15px;margin:0;font-weight:800}
+  .list-head .rf{font-size:13px;font-weight:700;color:var(--sea);background:none;border:none;cursor:pointer}
+  .row{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;display:flex;align-items:center;gap:11px;margin-bottom:8px}
+  .row.pending{opacity:.7}
+  .row .ic{font-size:20px}
+  .row .meta{flex:1;min-width:0}
+  .row .meta .c{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
+  .row .meta .c .clk{font-size:11px;color:var(--sun)}
+  .row .meta .w{font-size:12px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .amt{font-weight:800;font-size:16px}
+  .row .x{border:none;background:var(--coral-soft);color:var(--coral);width:30px;height:30px;border-radius:9px;font-size:16px;cursor:pointer;font-weight:700}
+  .empty{text-align:center;color:var(--ink-soft);padding:26px 10px;font-size:14px;line-height:1.5}
+
+  .modal{position:fixed;inset:0;background:rgba(22,48,46,.4);display:none;align-items:flex-end;justify-content:center;z-index:50;overflow-y:auto}
+  .modal.show{display:flex}
+  .sheet{background:var(--bg);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 18px 28px;max-height:92vh;overflow-y:auto}
+  .sheet h3{margin:0 0 4px;font-size:17px}
+  .sheet .hint{font-size:12px;color:var(--ink-soft);margin:0 0 16px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--ink-soft);margin-bottom:6px}
+  .field input{width:100%;padding:13px;border:2px solid var(--line);border-radius:12px;font-size:16px;background:var(--surface);color:var(--ink)}
+  .redir{background:var(--surface);border:2px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:12px;word-break:break-all;margin-bottom:14px}
+  .redir b{display:block;color:var(--ink-soft);font-size:11px;margin-bottom:4px}
+  .sheet .save{width:100%;border:none;background:var(--sea);color:#fff;font-weight:800;font-size:16px;padding:14px;border-radius:13px;cursor:pointer;margin-top:4px}
+  .sheet .ghost{width:100%;border:2px solid var(--sea);background:none;color:var(--sea);font-weight:700;font-size:15px;padding:12px;border-radius:13px;cursor:pointer;margin-top:10px}
+  .sheet .danger{width:100%;border:none;background:var(--coral-soft);color:var(--coral);font-weight:700;font-size:14px;padding:12px;border-radius:13px;cursor:pointer;margin-top:10px}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:30px;font-size:14px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none;max-width:90%;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+
+<div class="trip">
+  <div><div class="ttl">Alicante kassza</div><div class="sub">2026. aug. 8 – 22 · Én · Anya · Húgom</div></div>
+  <button class="gear" id="openSettings">⚙︎</button>
+</div>
+
+<button class="status st-off" id="statusPill"><span class="ledot"></span><span id="statusText">Betöltés…</span></button>
+
+<div class="tripbar-wrap">
+  <div class="tripbar-top"><span>Egész út</span><span><b id="tripSpent">0 €</b> / <span id="tripBudget">3 450 €</span></span></div>
+  <div class="tripbar"><i id="tripFill" style="width:0%"></i></div>
+</div>
+
+<div class="strip" id="strip"></div>
+<div class="prog" id="prog"></div>
+
+<div class="budget">
+  <div class="ring">
+    <svg width="84" height="84" viewBox="0 0 84 84">
+      <circle cx="42" cy="42" r="36" fill="none" stroke="var(--line)" stroke-width="9"/>
+      <circle id="ringFg" cx="42" cy="42" r="36" fill="none" stroke="var(--sea)" stroke-width="9" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="226"/>
+    </svg>
+    <div class="pct"><b id="ringPct">0%</b><span>elköltve</span></div>
+  </div>
+  <div class="budget-info">
+    <div class="left">Aznap maradt</div>
+    <div class="big num" id="remaining">230,00 €</div>
+    <div class="spent num" id="spentLine">0,00 € / 230,00 €</div>
+  </div>
+</div>
+
+<div class="amount">
+  <div class="lbl">Összeg</div>
+  <div class="val num"><small>€</small><span id="display">0</span></div>
+</div>
+
+<div class="chips" id="chips"></div>
+<div class="who" id="who"></div>
+<input class="note" id="noteInput" placeholder="Megjegyzés – pl. Mundomar belépő (nem kötelező)">
+
+<div class="pad" id="pad"></div>
+<button class="add" id="addBtn" disabled>Hozzáadás</button>
+
+<div class="breakdown" id="breakdown"></div>
+<div class="list-head">
+  <h2>Aznapi tételek</h2>
+  <button class="rf" id="refreshBtn">Frissítés ↻</button>
+</div>
+<div id="list"></div>
+
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <h3>Beállítások</h3>
+    <p class="hint">A felhős Excelhez kötés. Egyszer kell kitölteni.</p>
+
+    <div class="field"><label>Napi keret (€)</label><input type="number" id="budgetInput" inputmode="decimal"></div>
+
+    <div class="field"><label>Azure App (kliens) azonosító</label><input id="clientIdInput" placeholder="pl. 1a2b3c4d-...." autocomplete="off"></div>
+    <div class="field"><label>Excel fájl útvonala a OneDrive-on</label><input id="filePathInput" placeholder="Alicante_napi_kassza.xlsx" autocomplete="off"></div>
+    <div class="field"><label>Tábla neve a fájlban</label><input id="tableInput" placeholder="Kassza" autocomplete="off"></div>
+
+    <div class="redir"><b>Ezt a Redirect URI-t add meg az Azure-ban:</b><span id="redirUri"></span></div>
+
+    <button class="save" id="saveSettings">Mentés</button>
+    <button class="ghost" id="loginBtn">Bejelentkezés a Microsoft-fiókkal</button>
+    <button class="ghost" id="syncNowBtn">Szinkronizálás most</button>
+    <button class="danger" id="logoutBtn">Kijelentkezés</button>
+    <button class="danger" id="clearAll">Helyi adatok törlése</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- config & constants ---------------- */
+const CATS=[
+  {id:'kaja',nm:'Kaja',ic:'🍽'},{id:'ital',nm:'Kávé/Ital',ic:'☕'},{id:'belepo',nm:'Belépő',ic:'🎟'},
+  {id:'kozlekedes',nm:'Közlekedés',ic:'🚌'},{id:'bolt',nm:'Bolt',ic:'🛒'},{id:'egyeb',nm:'Egyéb',ic:'•'}
+];
+const WHO=['Én','Anya','Húgom'];
+const catById=Object.fromEntries(CATS.map(c=>[c.id,c]));
+const catByLabel=Object.fromEntries(CATS.map(c=>[c.nm,c]));
+const PROGRAM={
+  '2026-08-08':'Érkezés','2026-08-10':'Mundomar (Benidorm)','2026-08-11':'Elche – botanikus kert',
+  '2026-08-12':'Naplemente katamarán','2026-08-13':"Nit de l'Albà – Elche",'2026-08-17':'Valencia (Renfe)',
+  '2026-08-18':'Algar-vízesés + Dino Park','2026-08-19':'Guadalest','2026-08-20':'Altea','2026-08-22':'Hazaút'
+};
+const HU_WD=['V','H','K','Sze','Cs','P','Szo'];
+const SCOPES=['Files.ReadWrite','User.Read'];
+const GRAPH='https://graph.microsoft.com/v1.0';
+
+/* ---------------- state ---------------- */
+let cfg={budget:230,clientId:'',filePath:'Alicante_napi_kassza.xlsx',table:'Kassza'};
+let entries=[];           // {id,date,cat,who,note,amount,synced}
+let amount='',cat=null,who=WHO[0];
+let days=[],selected='';
+let msalInstance=null, account=null, syncing=false;
+
+const $=s=>document.querySelector(s);
+const pad2=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const fmt=n=>n.toLocaleString('hu-HU',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const fmt0=n=>Math.round(n).toLocaleString('hu-HU')+' €';
+const newId=()=>'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+
+/* ---------------- local persistence ---------------- */
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function saveEntries(){lsSet('ali_entries',entries);}
+function saveCfg(){lsSet('ali_cfg',cfg);}
+
+/* ---------------- days ---------------- */
+function buildDays(){
+  days=[];const s=new Date(2026,7,8),e=new Date(2026,7,22);
+  for(let d=new Date(s);d<=e;d.setDate(d.getDate()+1))days.push(ymd(d));
+  const today=ymd(new Date());
+  selected=days.includes(today)?today:days[0];
+}
+
+/* ---------------- MSAL / auth ---------------- */
+function configured(){return cfg.clientId && cfg.filePath && cfg.table;}
+async function initMsal(){
+  if(!cfg.clientId || typeof msal==='undefined') return;
+  try{
+    msalInstance=new msal.PublicClientApplication({
+      auth:{clientId:cfg.clientId,authority:'https://login.microsoftonline.com/common',
+            redirectUri:location.origin+location.pathname},
+      cache:{cacheLocation:'localStorage'}
+    });
+    await msalInstance.initialize();
+    const resp=await msalInstance.handleRedirectPromise();
+    if(resp&&resp.account){account=resp.account;msalInstance.setActiveAccount(account);}
+    else{const a=msalInstance.getAllAccounts();if(a.length){account=a[0];msalInstance.setActiveAccount(account);}}
+  }catch(e){console.warn('MSAL init',e);}
+}
+async function login(){
+  if(!msalInstance){toast('Előbb mentsd a kliens-azonosítót');return;}
+  try{await msalInstance.loginRedirect({scopes:SCOPES});}catch(e){toast('Bejelentkezés nem sikerült');}
+}
+async function logout(){
+  if(!msalInstance||!account)return;
+  await msalInstance.logoutRedirect({account});
+}
+async function getToken(){
+  if(!msalInstance||!account)throw new Error('NO_ACCOUNT');
+  try{const r=await msalInstance.acquireTokenSilent({scopes:SCOPES,account});return r.accessToken;}
+  catch(e){await msalInstance.acquireTokenRedirect({scopes:SCOPES,account});throw new Error('REDIRECTING');}
+}
+
+/* ---------------- Graph ---------------- */
+function encPath(p){return p.split('/').filter(Boolean).map(encodeURIComponent).join('/');}
+function tableBase(){return `${GRAPH}/me/drive/root:/${encPath(cfg.filePath)}:/workbook/tables/${encodeURIComponent(cfg.table)}`;}
+async function graph(url,method='GET',body){
+  const token=await getToken();
+  const res=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(!res.ok){const t=await res.text();throw new Error('Graph '+res.status+': '+t);}
+  return res.status===204?null:res.json();
+}
+function excelDateToYmd(v){
+  if(typeof v==='number'){const d=new Date(Date.UTC(1899,11,30)+v*86400000);return ymd(d);}
+  const s=String(v).trim();
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  const d=new Date(s);return isNaN(d)?s:ymd(d);
+}
+async function pushRow(e){
+  await graph(tableBase()+'/rows/add','POST',{index:null,values:[[e.id,e.date,catById[e.cat]?catById[e.cat].nm:e.cat,e.who,e.note||'',e.amount]]});
+}
+async function fetchRows(){
+  const data=await graph(tableBase()+'/rows','GET');
+  return (data.value||[]).map(r=>{const v=r.values[0];return{
+    id:String(v[0]),date:excelDateToYmd(v[1]),
+    cat:(catByLabel[v[2]]?catByLabel[v[2]].id:'egyeb'),
+    who:String(v[3]||''),note:String(v[4]||''),
+    amount:parseFloat(String(v[5]).replace(',','.'))||0,synced:true};});
+}
+
+/* ---------------- sync ---------------- */
+async function syncPending(){
+  if(syncing||!configured()||!account||!navigator.onLine)return;
+  const pend=entries.filter(e=>!e.synced);
+  if(!pend.length)return;
+  syncing=true;updateStatus();
+  for(const e of pend){
+    try{await pushRow(e);e.synced=true;saveEntries();}
+    catch(err){if(String(err.message).includes('REDIRECTING'))break;console.warn('push fail',err);break;}
+  }
+  syncing=false;saveEntries();render();updateStatus();
+}
+async function refreshFromExcel(silent){
+  if(!configured()||!account||!navigator.onLine){if(!silent)toast('Nincs kapcsolat / bejelentkezés');return;}
+  try{
+    const remote=await fetchRows();
+    const remoteIds=new Set(remote.map(r=>r.id));
+    const pend=entries.filter(e=>!e.synced && !remoteIds.has(e.id));
+    entries=remote.concat(pend);
+    saveEntries();buildStrip();render();updateStatus();
+    if(!silent)toast('Frissítve az Excelből');
+  }catch(err){if(!silent)toast('Frissítés nem sikerült');console.warn(err);}
+}
+
+/* ---------------- status pill ---------------- */
+function updateStatus(){
+  const pill=$('#statusPill'),txt=$('#statusText');
+  pill.className='status';
+  const pend=entries.filter(e=>!e.synced).length;
+  if(!configured()){pill.classList.add('st-need');txt.textContent='⚙︎ Beállítás szükséges — koppints ide';return;}
+  if(!account){pill.classList.add('st-need');txt.textContent='Bejelentkezés szükséges — koppints ide';return;}
+  if(!navigator.onLine){pill.classList.add('st-off');txt.textContent=pend?`Offline · ${pend} tétel várakozik`:'Offline';return;}
+  if(syncing){pill.classList.add('st-wait');txt.textContent='Szinkronizálás…';return;}
+  if(pend){pill.classList.add('st-wait');txt.textContent=`${pend} tétel feltöltésre vár — koppints`;return;}
+  pill.classList.add('st-ok');txt.textContent='✓ Szinkronban az Excellel';
+}
+
+/* ---------------- input ---------------- */
+function amountValue(){return parseFloat(amount.replace(',','.'))||0;}
+function renderAmount(){$('#display').textContent=amount===''?'0':amount;$('#addBtn').disabled=!(amountValue()>0&&cat);}
+function press(k){
+  if(k==='del')amount=amount.slice(0,-1);
+  else if(k===','){if(!amount.includes(','))amount=(amount===''?'0':amount)+',';}
+  else{if(amount.includes(',')){if(amount.split(',')[1].length>=2)return;}if(amount==='0')amount='';amount+=k;}
+  renderAmount();
+}
+function buildPad(){const keys=['1','2','3','4','5','6','7','8','9',',','0','del'];const p=$('#pad');p.innerHTML='';
+  keys.forEach(k=>{const b=document.createElement('button');b.className='key'+(k==='del'?' del':'');b.textContent=k==='del'?'⌫':k;b.onclick=()=>press(k);p.appendChild(b);});}
+function buildChips(){const c=$('#chips');c.innerHTML='';CATS.forEach(x=>{const b=document.createElement('button');b.className='chip'+(cat===x.id?' on':'');b.innerHTML=`<span class="ic">${x.ic}</span><span class="nm">${x.nm}</span>`;b.onclick=()=>{cat=x.id;buildChips();renderAmount();};c.appendChild(b);});}
+function buildWho(){const w=$('#who');w.innerHTML='';WHO.forEach(n=>{const b=document.createElement('button');b.className=who===n?'on':'';b.textContent=n;b.onclick=()=>{who=n;buildWho();};w.appendChild(b);});}
+
+/* ---------------- strip ---------------- */
+function buildStrip(){
+  const strip=$('#strip');strip.innerHTML='';
+  days.forEach(d=>{
+    const dt=new Date(d);const has=entries.some(e=>e.date===d);
+    const b=document.createElement('button');b.className='dchip'+(d===selected?' on':'');
+    b.innerHTML=`<div class="wd">${HU_WD[dt.getDay()]}</div><div class="dn">${dt.getDate()}</div>${has?'<span class="dot"></span>':''}`;
+    b.onclick=()=>{selected=d;buildStrip();render();const el=strip.children[days.indexOf(d)];el&&el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});};
+    strip.appendChild(b);
+  });
+  const sel=strip.children[days.indexOf(selected)];sel&&sel.scrollIntoView({inline:'center',block:'nearest'});
+}
+function dayEntries(d){return entries.filter(e=>e.date===d).sort((a,b)=>(a.synced?1:0)-(b.synced?1:0));}
+
+/* ---------------- add / delete ---------------- */
+async function addEntry(){
+  const v=amountValue();if(!(v>0)||!cat)return;
+  const e={id:newId(),date:selected,cat,who,note:$('#noteInput').value.trim(),amount:v,synced:false};
+  entries.push(e);amount='';$('#noteInput').value='';renderAmount();
+  saveEntries();buildStrip();render();updateStatus();toast('Hozzáadva ✓');
+  syncPending();
+}
+function delEntry(id){
+  const e=entries.find(x=>x.id===id);if(!e)return;
+  if(e.synced){toast('Ez már az Excelben van — a gépen töröld onnan');return;}
+  entries=entries.filter(x=>x.id!==id);saveEntries();buildStrip();render();updateStatus();
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  const dt=new Date(selected),prog=PROGRAM[selected];
+  $('#prog').innerHTML=prog?`${dt.getMonth()+1}. ${dt.getDate()}. — ${prog}`:`<span>${dt.getMonth()+1}. ${dt.getDate()}. — szabad nap</span>`;
+
+  const b=cfg.budget||0,rows=dayEntries(selected);
+  const spent=rows.reduce((s,e)=>s+e.amount,0),rem=b-spent,pct=b>0?Math.min(spent/b,1):0;
+  $('#ringFg').style.strokeDashoffset=226-(226*pct);
+  $('#ringFg').style.stroke=spent>b?'var(--coral)':'var(--sea)';
+  $('#ringPct').textContent=b>0?Math.round((spent/b)*100)+'%':'–';
+  const remEl=$('#remaining');remEl.textContent=fmt(rem);remEl.classList.toggle('over',rem<0);
+  $('#spentLine').textContent=`${fmt(spent)} / ${fmt(b)}`;
+
+  const tripSpent=entries.reduce((s,e)=>s+e.amount,0),tripBudget=b*days.length;
+  $('#tripSpent').textContent=fmt0(tripSpent);$('#tripBudget').textContent=fmt0(tripBudget);
+  $('#tripFill').style.width=(tripBudget>0?Math.min(tripSpent/tripBudget,1)*100:0)+'%';
+  $('#tripFill').style.background=tripSpent>tripBudget?'var(--coral)':'var(--sun)';
+
+  const bk=$('#breakdown');bk.innerHTML='';
+  CATS.forEach(c=>{const sum=rows.filter(e=>e.cat===c.id).reduce((s,e)=>s+e.amount,0);if(sum>0){const el=document.createElement('div');el.className='bk';el.innerHTML=`${c.ic} <span>${fmt0(sum)}</span>`;bk.appendChild(el);}});
+
+  const list=$('#list');
+  if(rows.length===0){list.innerHTML='<div class="empty">Még nincs tétel ezen a napon.<br>Üss be egy összeget fent.</div>';return;}
+  list.innerHTML='';
+  rows.forEach(e=>{const c=catById[e.cat]||{ic:'•',nm:e.cat};const row=document.createElement('div');row.className='row'+(e.synced?'':' pending');
+    row.innerHTML=`<span class="ic">${c.ic}</span><div class="meta"><div class="c">${c.nm}${e.synced?'':'<span class="clk">⟳</span>'}</div><div class="w">${e.who}${e.note?' · '+e.note:''}</div></div><div class="amt num">${fmt(e.amount)}</div><button class="x">✕</button>`;
+    row.querySelector('.x').onclick=()=>delEntry(e.id);list.appendChild(row);});
+}
+
+/* ---------------- settings ---------------- */
+function openSettings(){
+  $('#budgetInput').value=cfg.budget;$('#clientIdInput').value=cfg.clientId;
+  $('#filePathInput').value=cfg.filePath;$('#tableInput').value=cfg.table;
+  $('#redirUri').textContent=location.origin+location.pathname;
+  $('#settingsModal').classList.add('show');
+}
+async function saveSettings(){
+  const v=parseFloat($('#budgetInput').value.replace(',','.'));if(v>=0)cfg.budget=v;
+  const newClient=$('#clientIdInput').value.trim();
+  const clientChanged=newClient!==cfg.clientId;
+  cfg.clientId=newClient;cfg.filePath=$('#filePathInput').value.trim();cfg.table=$('#tableInput').value.trim();
+  saveCfg();
+  if(clientChanged){await initMsal();}
+  $('#settingsModal').classList.remove('show');
+  render();updateStatus();
+  if(configured()&&account){syncPending();refreshFromExcel(true);}
+}
+
+/* ---------------- wiring ---------------- */
+$('#addBtn').onclick=addEntry;
+$('#refreshBtn').onclick=()=>refreshFromExcel(false);
+$('#openSettings').onclick=openSettings;
+$('#statusPill').onclick=()=>{if(!configured()||!account)openSettings();else{syncPending();refreshFromExcel(false);}};
+$('#settingsModal').onclick=e=>{if(e.target.id==='settingsModal')$('#settingsModal').classList.remove('show');};
+$('#saveSettings').onclick=saveSettings;
+$('#loginBtn').onclick=login;
+$('#logoutBtn').onclick=logout;
+$('#syncNowBtn').onclick=()=>{syncPending();refreshFromExcel(false);$('#settingsModal').classList.remove('show');};
+$('#clearAll').onclick=()=>{if(confirm('Csak a TELEFONON tárolt adatokat törli (az Excel marad). Folytatod?')){entries=entries.filter(e=>!e.synced);saveEntries();buildStrip();render();updateStatus();$('#settingsModal').classList.remove('show');}};
+
+window.addEventListener('online',()=>{updateStatus();syncPending();});
+window.addEventListener('offline',updateStatus);
+
+/* ---------------- init ---------------- */
+(async function init(){
+  cfg=Object.assign(cfg,lsGet('ali_cfg',{}));
+  entries=lsGet('ali_entries',[]);
+  buildDays();buildPad();buildChips();buildWho();renderAmount();buildStrip();render();
+  await initMsal();
+  updateStatus();
+  if(configured()&&account){syncPending();refreshFromExcel(true);}
+})();
+</script>
